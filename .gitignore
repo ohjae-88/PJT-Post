@@ -1,4 +1,7 @@
-/target
-.env
-/dist
-/*.xlsx
+node_modules/
+ui/dist/
+app/gen/
+*.tmp
+dist/
+*.xlsx
+target/

@@ -1,7 +1,7 @@
-# C 런타임(vcruntime)을 실행 파일에 포함 → 다른 PC에서도 exe 하나로 실행
-# target을 명시해야 빌드 스크립트에는 적용되지 않음 (적용 시 이 PC에서 실행이 거부됨)
+# 빌드 결과는 PJT Block(C:\cargo-target)과 섞이지 않게 따로 둔다.
 [build]
-target = "x86_64-pc-windows-msvc"
+target-dir = "C:/cargo-target-post"
 
+# Visual C++ 런타임을 exe 안에 넣는다(다른 PC에 런타임을 따로 깔지 않아도 된다).
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]

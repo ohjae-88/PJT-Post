@@ -1,0 +1,42 @@
+[package]
+name = "post-tracker"
+version = "1.0.0"
+edition = "2021"
+publish = false
+description = "등기 우편 추적 프로그램"
+default-run = "post-tracker"
+
+[[bin]]
+name = "post-tracker"
+path = "src/main.rs"
+
+[features]
+# 배포 빌드: 화면(ui/dist)을 exe 안에 넣는다. scripts/build.ps1이 켠다.
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+# 창 크기·위치·최대화 상태를 끌 때 저장하고 켤 때 되살린다
+tauri-plugin-window-state = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+reqwest = "0.13"
+roxmltree = "0.21"
+calamine = "0.38"
+rust_xlsxwriter = "0.102"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_System_Console", "Win32_System_Memory"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 16
+strip = true
+debug = false

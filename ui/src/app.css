@@ -1,0 +1,117 @@
+/* 이 프로그램에만 쓰는 꾸밈. 색은 theme.css 토큰만 쓴다. */
+html, body, #root { height: 100%; }
+
+/* 배지: 수취인투함(완료지만 사람 손에 전한 것과 구분) · 미배달·반송(노란 주의) */
+.badge.drop { background: var(--tag-teal-bg); border-color: var(--tag-teal-line); color: var(--tag-teal-fg); }
+.badge.warn { background: var(--caution-bg); border-color: var(--caution-line); color: var(--caution-ink); }
+
+/* antd를 어두운 화면에서 쓸 때의 고침(디자인_전달/antd-theme.ts 주석) */
+:root[data-theme='dark'] .ant-checkbox-checked:not(.ant-checkbox-disabled)::after { border-color: #1f1f1f; }
+:root[data-theme='dark'] .ant-radio-checked:not(.ant-radio-disabled)::after { background-color: #1f1f1f; }
+:root[data-theme='dark'] .ant-switch.ant-switch-checked .ant-switch-handle::before { background-color: #1f1f1f; }
+
+.shell-brand .dot { color: var(--gold); }
+.key-missing { color: var(--seal); font-weight: 600; }
+
+/* 숫자 요약 카드: 눌러서 거르기 */
+.stat.click { cursor: pointer; border: 1px solid transparent; transition: border-color .12s; }
+.stat.click:hover { border-color: var(--gold); }
+.stat.click.on { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); background: var(--pick); }
+
+/* 등록 칸 */
+.add-box { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; padding: 12px; margin-bottom: 16px; }
+.add-box > textarea { flex: 1 1 320px; }
+.add-box > input { flex: 0 1 150px; }
+.add-box .hint { flex: 1 0 100%; font-size: var(--fs-sm); color: var(--ink-soft); }
+
+.mono { font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+
+/* 엑셀 끌어놓기 */
+.drop-zone { border: 1.5px dashed var(--control-line); border-radius: var(--r-lg); background: var(--sheet); padding: 36px 16px; text-align: center; color: var(--ink-soft); transition: border-color .12s, background-color .12s; }
+.drop-zone.over { border-color: var(--gold); background: var(--pick); color: var(--ink); }
+.drop-zone b { display: block; font-size: var(--fs-md); color: var(--ink); margin-bottom: 6px; }
+.file-line { display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin-top: 12px; }
+.file-line .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.ex-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.ex-side { display: flex; flex-direction: column; gap: 10px; }
+.ex-side ol { margin: 0; padding-left: 18px; line-height: 1.8; }
+
+/* 처리 이력 */
+.hist-head { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 6px 12px; margin-bottom: 16px; }
+.hist-head span { color: var(--ink-soft); }
+.tl-when { color: var(--ink-soft); font-size: var(--fs-sm); }
+.tl-what { font-weight: 600; }
+
+/* 등록 목록(왼쪽) + 본문 */
+.list-grid { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; }
+.list-side { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; padding: 12px; background: var(--sheet); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.list-side-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: var(--fs-md); }
+.list-pick { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; font: inherit; font-size: var(--fs); color: var(--ink); text-align: left; background: none; border: 0; border-radius: var(--r); cursor: pointer; }
+.list-pick:hover { background: var(--hover); }
+.list-pick.on { background: var(--pick); font-weight: 600; box-shadow: inset 2px 0 0 var(--gold); }
+.list-pick .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-pick .ct { color: var(--faint); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.list-sep { height: 1px; background: var(--line-soft); margin: 6px 0; }
+
+/* 표 머리 끌기·폭 조절 */
+.col-head { position: relative; }
+.col-head.movable { cursor: grab; }
+.col-head.drop-to { box-shadow: inset 3px 0 0 var(--gold); }
+.col-resize { position: absolute; top: 0; right: -4px; width: 8px; height: 100%; cursor: col-resize; z-index: 2; }
+.col-resize:hover, body.col-resizing .col-resize:hover { background: linear-gradient(to right, transparent 3px, var(--gold) 3px, var(--gold) 5px, transparent 5px); }
+body.col-resizing { cursor: col-resize; user-select: none; }
+
+
+/* 상단 집계표 + 배달완료율 */
+.board { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 12px; margin-bottom: 12px; align-items: stretch; }
+.board-rate { padding: 14px 18px; display: flex; flex-direction: column; }
+.board-rate-head { display: flex; align-items: center; gap: 8px; }
+.board-rate-num { font-size: 40px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.board-rate-num small { font-size: 20px; font-weight: 700; margin-left: 2px; color: var(--ink-soft); }
+.seg-bar { display: flex; height: 18px; border-radius: 9px; overflow: hidden; background: var(--tint); }
+.seg-bar span { min-width: 3px; }
+.seg-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: var(--fs-sm); color: var(--ink-soft); }
+.seg-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.board-table td { padding: 5px 10px; }
+.board-table th { padding: 6px 10px; }
+.board-table tr.clickable { cursor: pointer; }
+/* 고른 줄은 줄 바깥에만 금색 테두리(칸 사이 세로줄 없이) */
+.board-table tr.picked > td { box-shadow: inset 0 1px 0 var(--gold), inset 0 -1px 0 var(--gold); }
+.board-table tr.picked > td:first-child { box-shadow: inset 1px 0 0 var(--gold), inset 0 1px 0 var(--gold), inset 0 -1px 0 var(--gold); }
+.board-table tr.picked > td:last-child { box-shadow: inset -1px 0 0 var(--gold), inset 0 1px 0 var(--gold), inset 0 -1px 0 var(--gold); }
+.board-table td { border-left: 0; border-right: 0; }
+
+/* 업데이트 변경 내역 */
+.change-log { padding: 10px 14px; margin-bottom: 12px; }
+.change-log > header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.change-log .ink { color: var(--ink); }
+.change-rows { margin-top: 10px; max-height: 260px; overflow: auto; }
+.change-rows .table { table-layout: fixed; }
+
+/* 화면 모드 전환(두 칸). 높이·여백을 고정해 위쪽 막대에서 잘리지 않게 */
+.mode-toggle { display: inline-flex; flex: none; height: 28px; box-sizing: border-box; border: 1px solid var(--control-line); border-radius: 14px; overflow: hidden; background: var(--sheet); }
+.mode-toggle button { font: inherit; font-size: var(--fs-sm); line-height: 1; padding: 0 12px; border: 0; background: none; color: var(--ink-soft); cursor: pointer; white-space: nowrap; }
+.mode-toggle button:hover { color: var(--ink); background: var(--hover); }
+.mode-toggle button.on { background: var(--fill); color: var(--on-fill); font-weight: 600; }
+.mode-toggle button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+
+/* 우편 리스트 위 거르기 줄: 접수일 · 처리단계 · 검색 */
+.list-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 20px 0 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+.list-tools-title { font-size: var(--fs-md); margin-right: 2px; }
+
+/* 눌러서 처리 이력 창을 여는 칸 */
+.cell-open { cursor: pointer; }
+.cell-open:hover { color: var(--sat); }
+
+/* [선택 조회 | ▼] 나눈 단추: 한 덩어리처럼 보이게 */
+.split-btn { display: inline-flex; }
+.split-btn > .btn:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.split-btn .split-caret { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; padding: 0 9px; font-size: 10px; }
+.split-btn > .btn:hover, .split-btn .split-caret:hover { position: relative; z-index: 1; }
+
+/* 아이콘만 있는 단추 */
+.icon-btn { position: relative; width: 32px; padding: 0; font-size: 16px; color: var(--ink-soft); }
+.icon-btn.btn-sm { width: 24px; font-size: 13px; }
+.icon-btn .icon-dot { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--seal); box-shadow: 0 0 0 2px var(--sheet); }
+.mode-toggle button { padding: 0 10px; font-size: 14px; display: inline-flex; align-items: center; }
