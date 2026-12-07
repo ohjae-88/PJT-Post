@@ -1,0 +1,7 @@
+# C 런타임(vcruntime)을 실행 파일에 포함 → 다른 PC에서도 exe 하나로 실행
+# target을 명시해야 빌드 스크립트에는 적용되지 않음 (적용 시 이 PC에서 실행이 거부됨)
+[build]
+target = "x86_64-pc-windows-msvc"
+
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
