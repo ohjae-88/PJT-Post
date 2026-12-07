@@ -2838,7 +2838,7 @@ dependencies = [
 
 [[package]]
 name = "post-tracker"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "calamine",
  "chrono",
@@ -2853,6 +2853,7 @@ dependencies = [
  "tauri-plugin-notification",
  "tauri-plugin-window-state",
  "tokio",
+ "windows",
  "windows-sys 0.61.2",
 ]
 

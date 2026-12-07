@@ -385,6 +385,8 @@ pub fn run() {
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.restore_state(StateFlags::all());
             }
+            // Windows 알림이 뜨려면 앱 ID를 단 시작 메뉴 바로가기가 있어야 한다(shortcut.rs)
+            crate::shortcut::ensure(&app.config().identifier, "등기 우편 추적");
             Ok(())
         })
         .manage(Lock::default())

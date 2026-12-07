@@ -1,6 +1,6 @@
 [package]
 name = "post-tracker"
-version = "1.1.0"
+version = "1.1.1"
 edition = "2021"
 publish = false
 description = "등기 우편 추적 프로그램"
@@ -33,6 +33,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 tauri-plugin-notification = "2"
 
 [target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_UI_Shell", "Win32_UI_Shell_PropertiesSystem", "Win32_Storage_EnhancedStorage", "Win32_System_Variant", "Win32_Storage_FileSystem"] }
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_System_Console", "Win32_System_Memory"] }
 
 [profile.release]

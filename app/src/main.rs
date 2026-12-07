@@ -5,6 +5,7 @@ mod cli;
 mod epost;
 mod excel;
 mod gui;
+mod shortcut;
 mod store;
 
 fn main() {
