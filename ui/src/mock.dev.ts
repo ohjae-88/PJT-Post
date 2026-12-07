@@ -14,12 +14,12 @@ const items: Item[] = [
   { rgist: '9876543210003', list: 'b', receiver: '박민수', memo: '', addedAt: '', last: tr('9876543210003', 'problem', '', [...base, ev('2026.11.30', '15:00', '서초우체국', '미배달', '수취인불명')], '박*수') },
   { rgist: '9876543210004', list: 'b', receiver: '정다은', memo: '', addedAt: '', last: null },
 ];
-let data: Data = { lists: [{ id: 'a', name: '등기우편_발송내역_15602712', createdAt: '' }, { id: 'b', name: '11월 고지서', createdAt: '' }], items, select: ['배송중', '미배달·반송'], history: [
+let data: Data = { lists: [{ id: 'a', name: '12월 발송분', createdAt: '' }, { id: 'b', name: '11월 고지서', createdAt: '' }], items, select: ['배송중', '미배달·반송'], history: [
   { at: '2026-12-01 21:40', total: 5, changes: [
     { rgist: '9876543210000', list: 'a', receiver: '홍길동', from: '배송중', to: '배달완료-수취인투함', detail: '배달완료 (수취인투함) · 서초우체국 · 2026.11.29 11:20' },
     { rgist: '9876543210003', list: 'b', receiver: '박민수', from: '배송중', to: '미배달·반송', detail: '미배달 (수취인불명) · 서초우체국 · 2026.11.30 15:00' },
   ] },
-] };
+], auto: { enabled: false, minutes: 60, notify: true } };
 
 export async function mockInvoke<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
   const r = (v: unknown) => v as T;
@@ -31,6 +31,9 @@ export async function mockInvoke<T>(cmd: string, args: Record<string, unknown> =
     case 'set_select':
       data = { ...data, select: args.labels as Data['select'] };
       return r(undefined);
+    case 'set_auto':
+      data = { ...data, auto: { enabled: !!args.enabled, minutes: Number(args.minutes), notify: !!args.notify } };
+      return r(data);
     case 'rename_list':
       data = { ...data, lists: data.lists.map((l) => (l.id === args.id ? { ...l, name: String(args.name) } : l)) };
       return r(data);

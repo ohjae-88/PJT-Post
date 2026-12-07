@@ -49,7 +49,19 @@ export interface Data {
   select: Label[];
   /** 최근 조회 기록(새것이 앞) */
   history: RefreshLog[];
+  /** 자동 조회 설정 */
+  auto: AutoSetting;
 }
+
+export interface AutoSetting {
+  enabled: boolean;
+  /** 간격(분) */
+  minutes: number;
+  /** 처리단계가 바뀐 건이 있으면 Windows 알림 */
+  notify: boolean;
+}
+
+export const AUTO_DEFAULT: AutoSetting = { enabled: false, minutes: 60, notify: true };
 
 export interface Change {
   rgist: string;
@@ -157,6 +169,7 @@ export const api = {
   renameList: (id: string, name: string) => invoke<Data>('rename_list', { id, name }),
   deleteList: (id: string) => invoke<Data>('delete_list', { id }),
   setSelect: (labels: Label[]) => invoke<void>('set_select', { labels }),
+  setAuto: (a: AutoSetting) => invoke<Data>('set_auto', { enabled: a.enabled, minutes: a.minutes, notify: a.notify }),
   refresh: (rgists: string[]) => invoke<Data>('refresh', { rgists }),
   importExcel: (path: string, name: string) => invoke<Added>('import_excel', { path, name }),
   batch: (path: string) => invoke<Summary>('batch', { path }),

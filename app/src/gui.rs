@@ -234,6 +234,16 @@ async fn set_select(lock: State<'_, Lock>, labels: Vec<String>) -> Result<(), St
     store::save(&data)
 }
 
+/// 자동 조회 설정을 저장한다. 간격은 10분~24시간.
+#[tauri::command]
+async fn set_auto(lock: State<'_, Lock>, enabled: bool, minutes: u32, notify: bool) -> Result<Data, String> {
+    let _g = lock.0.lock().await;
+    let mut data = store::load();
+    data.auto = store::AutoSetting { enabled, minutes: minutes.clamp(10, 24 * 60), notify };
+    store::save(&data)?;
+    Ok(data)
+}
+
 /// 받은 등기번호들을 다시 조회해 저장한다. 진행은 "refresh-progress"로 알린다.
 /// 무엇을 조회할지(전체 / 상태를 골라서)는 화면이 정해 번호 목록으로 넘긴다.
 #[tauri::command]
@@ -366,6 +376,7 @@ fn reveal(path: String) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .setup(|app| {
             // 지난번 창 크기·위치·최대화 상태로 되돌린다(플러그인이 저장한 것)
@@ -391,6 +402,7 @@ pub fn run() {
             rename_list,
             delete_list,
             set_select,
+            set_auto,
             refresh,
             batch,
             peek_excel,

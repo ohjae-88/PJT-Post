@@ -150,6 +150,26 @@ pub struct Data {
     /// 최근 조회 기록(새것이 앞). 조회 때 처리단계·처리상세가 바뀐 건을 남긴다.
     #[serde(default)]
     pub history: Vec<RefreshLog>,
+    /// 자동 조회 설정
+    #[serde(default)]
+    pub auto: AutoSetting,
+}
+
+/// 자동 조회: 프로그램이 켜져 있는 동안 정해진 간격마다 배달완료가 아닌 건을 다시 조회한다.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AutoSetting {
+    pub enabled: bool,
+    /// 간격(분)
+    pub minutes: u32,
+    /// 처리단계가 바뀐 건이 있으면 Windows 알림
+    pub notify: bool,
+}
+
+impl Default for AutoSetting {
+    fn default() -> Self {
+        Self { enabled: false, minutes: 60, notify: true }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

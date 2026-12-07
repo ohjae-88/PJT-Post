@@ -1,0 +1,74 @@
+# push·PR마다 Windows에서 화면 빌드·시험·프로그램 빌드를 확인한다.
+# v로 시작하는 태그(예: v1.1.0)를 올리면 post-tracker.zip을 만들어 GitHub Release에 붙인다.
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      # .cargo/config.toml의 C:/cargo-target-post 대신 캐시하기 쉬운 곳에 빌드한다
+      CARGO_TARGET_DIR: ${{ github.workspace }}/app/target
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app -> target
+
+      - name: 화면 빌드
+        working-directory: ui
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: 시험
+        working-directory: app
+        run: cargo test --release
+
+      - name: 프로그램 빌드
+        working-directory: app
+        run: cargo build --release --features custom-protocol
+
+      - name: 묶기
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item app/target/release/post-tracker.exe dist/post-tracker.exe
+          Compress-Archive -Path dist/post-tracker.exe -DestinationPath dist/post-tracker.zip -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: post-tracker
+          path: dist/post-tracker.zip
+
+      - name: Release 만들기
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = '${{ github.ref_name }}'
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag dist/post-tracker.zip --clobber
+          } else {
+            gh release create $tag dist/post-tracker.zip --title "등기 우편 추적 $tag" --generate-notes
+          }

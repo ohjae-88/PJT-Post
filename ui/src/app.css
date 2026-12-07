@@ -115,3 +115,6 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 .icon-btn.btn-sm { width: 24px; font-size: 13px; }
 .icon-btn .icon-dot { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--seal); box-shadow: 0 0 0 2px var(--sheet); }
 .mode-toggle button { padding: 0 10px; font-size: 14px; display: inline-flex; align-items: center; }
+
+/* 자동 조회가 켜져 있을 때 단추 */
+.btn.auto-on { color: var(--sat); border-color: var(--sat); }

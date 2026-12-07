@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "주 창 권한: 앱 명령과 파일 열기·저장 창만 쓴다.",
   "windows": ["main"],
-  "permissions": ["core:default", "core:webview:allow-set-webview-zoom", "dialog:allow-open", "dialog:allow-save"]
+  "permissions": ["core:default", "core:webview:allow-set-webview-zoom", "dialog:allow-open", "dialog:allow-save", "notification:default"]
 }

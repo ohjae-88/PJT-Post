@@ -1,18 +1,56 @@
-import { useEffect, useMemo, useState } from 'react';
-import type { MenuProps } from 'antd';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { InputRef, MenuProps } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
-import { App as AntApp, Checkbox, Drawer, Dropdown, Input, Modal, Popover, Progress as Bar, Select, Table, Timeline, Tooltip } from 'antd';
+import { App as AntApp, Checkbox, Drawer, Dropdown, Input, Modal, Popover, Progress as Bar, Select, Switch, Table, Timeline, Tooltip } from 'antd';
 import { HeaderCell, useColLayout, type ColDef } from './colLayout';
 import { ChangeLog, drawReport, StatusBoard, tally, useCopyReport } from './Summary';
 import { listen } from '@tauri-apps/api/event';
 import { open as openFile, save } from '@tauri-apps/plugin-dialog';
-import { acceptDate, api, BADGE, errText, fmtNo, LABELS, labelOf, type Change, type Data, type Item, type Label, type Progress } from './api';
+import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
+import { acceptDate, api, AUTO_DEFAULT, BADGE, errText, fmtNo, LABELS, labelOf, type AutoSetting, type Change, type Data, type Item, type Label, type Progress } from './api';
 
 /** 통합 보기(모든 목록) */
 const ALL = '__all__';
 const VIEW_KEY = 'post.view';
 
-const EMPTY: Data = { lists: [], items: [], select: [], history: [] };
+const EMPTY: Data = { lists: [], items: [], select: [], history: [], auto: AUTO_DEFAULT };
+
+/** 자동 조회 간격(분) */
+const AUTO_STEPS = [10, 30, 60, 120, 240, 480];
+const fmtMin = (m: number) => (m % 60 === 0 ? `${m / 60}시간` : `${m}분`);
+/** 자동 조회가 실패했을 때 다시 해 보기까지 기다리는 시간 */
+const AUTO_RETRY_MS = 10 * 60_000;
+
+/** 검색어가 이 건에 맞는지(등기번호·수취인·메모·목록 이름·보낸 분·받는 분·마지막 위치) */
+function matches(it: Item, raw: string, list: string) {
+  if (!raw) return true;
+  const digits = raw.replace(/[-\s]/g, '');
+  const hay = [it.rgist, it.receiver, it.memo, list, it.last?.receiver, it.last?.sender, it.last?.events.at(-1)?.location].join(' ').toLowerCase();
+  return hay.includes(raw) || (digits.length > 0 && /^\d+$/.test(digits) && it.rgist.includes(digits));
+}
+
+/** 처리단계가 바뀐 건을 Windows 알림으로 알린다 */
+async function notifyChanges(changes: Change[]) {
+  if (!changes.length) return;
+  const done = changes.filter((c) => c.to.startsWith('배달완료')).length;
+  const bad = changes.filter((c) => c.to === '미배달·반송');
+  const rest = changes.length - done - bad.length;
+  const names = bad.map((c) => c.receiver || fmtNo(c.rgist)).slice(0, 3).join(', ');
+  const body = [
+    done && `배달완료 ${done}건`,
+    bad.length && `미배달·반송 ${bad.length}건${names ? ` (${names}${bad.length > 3 ? ' 외' : ''})` : ''}`,
+    rest && `기타 ${rest}건`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  try {
+    let ok = await isPermissionGranted();
+    if (!ok) ok = (await requestPermission()) === 'granted';
+    if (ok) sendNotification({ title: `등기 ${changes.length}건의 처리단계가 바뀌었습니다`, body });
+  } catch {
+    // 알림을 못 띄워도 조회 결과는 화면에 남는다
+  }
+}
 
 export function ListPage({ keySet, onNeedKey }: { keySet: boolean; onNeedKey: () => void }) {
   const { message, modal } = AntApp.useApp();
@@ -86,38 +124,101 @@ export function ListPage({ keySet, onNeedKey }: { keySet: boolean; onNeedKey: ()
 
   const shown = useMemo(() => {
     const raw = q.trim().toLowerCase();
-    const digits = raw.replace(/[-\s]/g, '');
     return inView.filter((it) => {
       if (filter && !filter.includes(labelOf(it.last))) return false;
       if (acc !== null && acceptDate(it.last) !== acc) return false;
-      if (!raw) return true;
-      const hay = [it.rgist, it.receiver, it.memo, listName(it.list), it.last?.receiver, it.last?.sender, it.last?.events.at(-1)?.location].join(' ').toLowerCase();
-      return hay.includes(raw) || (digits.length > 0 && it.rgist.includes(digits));
+      return matches(it, raw, listName(it.list));
     });
   }, [inView, filter, acc, q]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const run = async (rgists: string[], what: string) => {
+  // 한 목록을 보면서 검색할 때, 다른 목록에서 맞는 건 수
+  const otherHits = useMemo(() => {
+    const raw = q.trim().toLowerCase();
+    if (view === ALL || !raw) return 0;
+    return data.items.filter((it) => it.list !== view && matches(it, raw, listName(it.list))).length;
+  }, [data.items, view, q]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Ctrl+F: 검색 칸으로
+  const searchRef = useRef<InputRef>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        searchRef.current?.focus({ cursor: 'all' });
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  /** 조회 중이면 다른 조회(특히 자동 조회)가 끼어들지 않게 */
+  const busyRef = useRef(false);
+  const run = async (rgists: string[], what: string, opt: { silent?: boolean } = {}): Promise<Data | null> => {
     if (!keySet) {
-      onNeedKey();
-      return;
+      if (!opt.silent) onNeedKey();
+      return null;
     }
     if (!rgists.length) {
-      message.info('조회할 등기가 없습니다');
-      return;
+      if (!opt.silent) message.info('조회할 등기가 없습니다');
+      return null;
     }
+    if (busyRef.current) return null;
+    busyRef.current = true;
     setProg({ done: 0, total: rgists.length });
     try {
       const d = await api.refresh(rgists);
       setData(d);
       const fails = d.items.filter((i) => rgists.includes(i.rgist) && i.last && !i.last.ok).length;
-      if (fails) message.warning(`${what} ${rgists.length}건을 마쳤습니다. ${fails}건은 조회에 실패했습니다`);
+      if (opt.silent) {
+        const n = d.history[0]?.changes.length ?? 0;
+        if (n) message.info(`${what}: ${rgists.length}건 중 ${n}건의 처리단계가 바뀌었습니다`);
+      } else if (fails) message.warning(`${what} ${rgists.length}건을 마쳤습니다. ${fails}건은 조회에 실패했습니다`);
       else message.success(`${what} ${rgists.length}건을 마쳤습니다`);
+      return d;
     } catch (e) {
-      message.error(errText(e));
+      message.error(`${opt.silent ? `${what}: ` : ''}${errText(e)}`);
+      return null;
     } finally {
+      busyRef.current = false;
       setProg(null);
     }
   };
+
+  // ───── 자동 조회 ─────
+  // 마지막 조회(손으로 한 것 포함) 뒤 정한 간격이 지나면, 모든 목록에서 배달완료가 아닌 건을 다시 조회한다.
+  const auto: AutoSetting = data.auto ?? AUTO_DEFAULT;
+  const lastAt = data.history[0]?.at;
+  const startedAt = useRef(Date.now());
+  const nextAt = useMemo(() => {
+    if (!auto.enabled) return null;
+    const last = lastAt ? new Date(lastAt.replace(' ', 'T')).getTime() : NaN;
+    return (Number.isFinite(last) ? last : startedAt.current) + auto.minutes * 60_000;
+  }, [auto.enabled, auto.minutes, lastAt]);
+  const latest = useRef({ data, run });
+  latest.current = { data, run };
+  const lastTry = useRef(0);
+  useEffect(() => {
+    if (nextAt === null || !keySet) return;
+    const tick = async () => {
+      const now = Date.now();
+      if (now < nextAt || busyRef.current || now - lastTry.current < AUTO_RETRY_MS) return;
+      lastTry.current = now;
+      const { data: cur, run: go } = latest.current;
+      const targets = cur.items.filter((i) => !labelOf(i.last).startsWith('배달완료')).map((i) => i.rgist);
+      const d = await go(targets, '자동 조회', { silent: true });
+      if (d && d.auto.notify) notifyChanges(d.history[0]?.changes ?? []);
+    };
+    tick();
+    const id = window.setInterval(tick, 30_000);
+    return () => window.clearInterval(id);
+  }, [nextAt, keySet]);
+  const [autoOpen, setAutoOpen] = useState(false);
+  const saveAuto = (a: AutoSetting) => {
+    setData((d) => ({ ...d, auto: a }));
+    api.setAuto(a).then(setData).catch((e) => message.error(errText(e)));
+  };
+  const autoTargets = data.items.filter((i) => !labelOf(i.last).startsWith('배달완료')).length;
+  const nextText = nextAt === null ? '' : nextAt <= Date.now() ? '곧' : new Date(nextAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
 
   const runAll = () => run(inView.map((i) => i.rgist), '전체 조회');
   const openSelect = (v: boolean) => {
@@ -466,6 +567,54 @@ export function ListPage({ keySet, onNeedKey }: { keySet: boolean; onNeedKey: ()
           )}
           <span className="sub">{inView.length}건</span>
           <div className="spacer" />
+          <Popover
+            open={autoOpen}
+            onOpenChange={setAutoOpen}
+            trigger="click"
+            placement="bottomRight"
+            content={
+              <div style={{ width: 320 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                  <b style={{ flex: 1 }}>자동 조회</b>
+                  <Switch checked={auto.enabled} onChange={(v) => saveAuto({ ...auto, enabled: v })} />
+                </div>
+                <div className="muted" style={{ fontSize: 12, lineHeight: 1.7, marginBottom: 12 }}>
+                  프로그램이 켜져 있는 동안, 마지막 조회 뒤 정한 시간이 지나면 <b>모든 목록</b>에서 배달완료가 아닌 건(배송중·미배달·반송·조회 실패·미조회, 지금 {autoTargets}건)을 다시 조회합니다.
+                  창을 닫으면 멈추니 최소화해 두세요.
+                </div>
+                <label className="field" style={{ marginBottom: 10 }}>
+                  <span>간격</span>
+                  <Select
+                    value={auto.minutes}
+                    onChange={(m) => saveAuto({ ...auto, minutes: m })}
+                    options={(AUTO_STEPS.includes(auto.minutes) ? AUTO_STEPS : [...AUTO_STEPS, auto.minutes].sort((a, b) => a - b)).map((m) => ({ value: m, label: `${fmtMin(m)}마다` }))}
+                    style={{ width: '100%' }}
+                  />
+                </label>
+                <Checkbox checked={auto.notify} onChange={(e) => saveAuto({ ...auto, notify: e.target.checked })}>
+                  처리단계가 바뀐 건이 있으면 Windows 알림
+                </Checkbox>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12 }}>
+                  <span className="faint" style={{ flex: 1, fontSize: 12 }}>
+                    {auto.enabled ? (keySet ? `다음 자동 조회: ${nextText}` : '서비스키가 없어 쉬는 중') : '꺼져 있습니다'}
+                  </span>
+                  <button
+                    className="btn btn-sm btn-text"
+                    onClick={() =>
+                      notifyChanges([{ rgist: '0000000000000', list: '', receiver: '알림 시험', from: '배송중', to: '미배달·반송', detail: '' }])
+                    }
+                    title="Windows 알림이 뜨는지 확인합니다"
+                  >
+                    알림 시험
+                  </button>
+                </div>
+              </div>
+            }
+          >
+            <button className={`btn${auto.enabled ? ' auto-on' : ''}`} title="정해진 간격마다 자동으로 조회하고, 바뀐 건을 알립니다">
+              {auto.enabled ? `자동 조회 · ${fmtMin(auto.minutes)}` : '자동 조회 꺼짐'}
+            </button>
+          </Popover>
           <button className="btn" onClick={copyImage} title="배달완료율·처리단계 표·변경 내역을 크게 그린 이미지로 클립보드에 복사합니다">
             이미지로 복사
           </button>
@@ -611,7 +760,12 @@ export function ListPage({ keySet, onNeedKey }: { keySet: boolean; onNeedKey: ()
             popupMatchSelectWidth={false}
             options={LABELS.map((l) => ({ value: l, label: <span><span className={BADGE[l]}>{l}</span> <span className="faint">{byLabel[l]}건</span></span> }))}
           />
-          <Input.Search allowClear style={{ flex: '1 1 220px', minWidth: 180 }} placeholder="등기번호·수취인·메모 검색" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input.Search ref={searchRef} allowClear style={{ flex: '1 1 220px', minWidth: 180 }} placeholder="등기번호·수취인·메모 검색 (Ctrl+F)" value={q} onChange={(e) => setQ(e.target.value)} />
+          {otherHits > 0 && (
+            <button className="btn btn-sm btn-text" onClick={() => setView(ALL)} title="모든 목록에서 같은 검색어로 봅니다">
+              다른 목록에 {otherHits}건 더 · 통합에서 보기
+            </button>
+          )}
           {(filter || acc !== null || q) && (
             <button className="btn btn-sm btn-text" onClick={() => { setFilter(null); setAcc(null); setQ(''); }}>
               거르기 풀기
